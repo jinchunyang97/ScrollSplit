@@ -237,6 +237,34 @@ final class ScrollSplitCoreTests: XCTestCase {
         XCTAssertEqual(after.fixedPtDeltaX, -before.fixedPtDeltaX, accuracy: 0.00001)
     }
 
+    func testRealSlowMouseNotchWithZeroLineDeltaStillInvertsFractionalAndPointDeltas() throws {
+        let event = try XCTUnwrap(
+            CGEvent(
+                scrollWheelEvent2Source: nil,
+                units: .line,
+                wheelCount: 2,
+                wheel1: 0,
+                wheel2: 0,
+                wheel3: 0
+            )
+        )
+        event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: 0.1)
+        event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: 1)
+
+        let diag = ScrollEventProcessor.process(
+            cgEvent: event,
+            settings: .standard,
+            systemNaturalScrolling: true
+        )
+
+        XCTAssertEqual(diag.deviceKind, .mouse)
+        XCTAssertTrue(diag.invertedVertical)
+        XCTAssertEqual(diag.rawPointDeltaY, 1)
+        XCTAssertEqual(diag.outputPointDeltaY, -1)
+        XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1), -1)
+        XCTAssertEqual(event.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1), -0.1, accuracy: 0.001)
+    }
+
     func testZeroDeltaSentinelEventIsNotMutated() throws {
         let event = try XCTUnwrap(
             CGEvent(

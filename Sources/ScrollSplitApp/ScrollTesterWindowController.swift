@@ -92,7 +92,7 @@ final class ScrollTesterWindowController: NSWindowController {
             action = L10n.isChinese ? "保持原向" : "Pass-through"
         }
 
-        let summary = "[\(timeString)] \(device) | raw(Y:\(diagnostics.rawDeltaY), X:\(diagnostics.rawDeltaX)) → out(Y:\(diagnostics.outputDeltaY), X:\(diagnostics.outputDeltaX)) | \(action)"
+        let summary = "[\(timeString)] \(device) | Y:\(diagnostics.rawDeltaY)(\(diagnostics.rawPointDeltaY)px)→\(diagnostics.outputDeltaY)(\(diagnostics.outputPointDeltaY)px), X:\(diagnostics.rawDeltaX)→\(diagnostics.outputDeltaX) | \(action)"
         appendLogLine(summary)
     }
 

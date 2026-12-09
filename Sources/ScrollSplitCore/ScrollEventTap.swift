@@ -105,6 +105,13 @@ public final class ScrollEventTap: @unchecked Sendable {
             eventsOfInterest: mask,
             callback: Self.eventTapCallback,
             userInfo: userInfo
+        ) ?? CGEvent.tapCreate(
+            tap: .cghidEventTap,
+            place: .headInsertEventTap,
+            options: .defaultTap,
+            eventsOfInterest: mask,
+            callback: Self.eventTapCallback,
+            userInfo: userInfo
         ) else {
             throw .tapCreationFailed
         }

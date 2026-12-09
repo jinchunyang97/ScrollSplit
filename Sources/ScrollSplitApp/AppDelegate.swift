@@ -50,10 +50,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         setupMainMenu()
         setupStatusItem()
         observeSystemNotifications()
-        startEventTapIfPossible(promptForPermission: false)
+
+        let alreadyTrusted = ScrollEventTap.isAccessibilityTrusted(prompt: false)
+        startEventTapIfPossible(promptForPermission: !alreadyTrusted)
         refreshUI()
 
-        if CommandLine.arguments.contains("--open-tester") {
+        if !alreadyTrusted || CommandLine.arguments.contains("--open-tester") {
             openTesterWindow()
         }
     }
