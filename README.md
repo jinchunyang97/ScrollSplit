@@ -1,85 +1,127 @@
+<div align="center">
+
 # ScrollSplit
 
-极简原生 macOS 菜单栏工具，彻底解决切换**触控板**与**外接鼠标**时滚动方向冲突的问题。
+**English** | [简体中文](README.zh-CN.md)
 
-无需任何复杂配置，只有一个开关：
-- **触控板**：自然滚动（双指上推，内容向上）
-- **鼠标滚轮**：传统滚动（滚轮向下，页面向下）
+A minimalist native macOS menu bar utility that keeps **Trackpad scrolling Natural** and **Mouse wheel scrolling Classic** automatically — no more toggling System Settings every time you switch devices.
 
-无论 macOS 系统设置中的「自然滚动」当前是开启还是关闭，**ScrollSplit** 都会自动读取并适配系统配置，插拔鼠标再也不用手动切方向。
+[![macOS 13+](https://img.shields.io/badge/macOS-13.0%2B-blue)](#requirements)
+[![Swift 6](https://img.shields.io/badge/Swift-6.0-orange)](#build-from-source)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
+[![Latest Release](https://img.shields.io/github/v/release/jinchunyang97/ScrollSplit)](https://github.com/jinchunyang97/ScrollSplit/releases/latest)
 
----
-
-## 核心特性
-
-- **极简菜单栏**：只保留一个总开关（`启用（触控板自然 · 鼠标传统）`）、`开机自动启动` 和 `退出`，不驻留 Dock、无多余窗口。
-- **零依赖原生实现**：纯 Swift + AppKit + CoreGraphics (`CGEventTap`)，内存占用极低。
-- **自动适配系统设置**：监听 `com.apple.swipescrolldirection`（`SwipeScrollDirectionDidChangeNotification`），无论系统「自然滚动」开或关，始终维持「触控板自然 + 鼠标传统」。
-- **精准区分设备与全字段更新**：基于 `scrollWheelEventIsContinuous`、`scrollPhase`、`momentumPhase` 区分触控板与离散鼠标滚轮，并完整更新垂直与水平轴的 `DeltaAxis` / `FixedPtDeltaAxis` / `PointDeltaAxis`，兼容原生应用、浏览器、Electron 与终端。
-- **休眠/超时自愈 & 单实例保护**：自动处理事件监听超时及休眠唤醒恢复；内置单实例保护，防止重复启动导致双重反转。
+</div>
 
 ---
 
-## 系统要求
+## Why ScrollSplit?
 
-- macOS 13.0 (Ventura) 及以上
-- 编译需要 Xcode / Swift 6.0+ 命令行工具
+macOS ties the **Natural scrolling** switch globally across both your trackpad and external mouse. Most users want:
+
+- **Trackpad**: Natural scrolling (two fingers up moves content up)
+- **Mouse wheel**: Classic scrolling (rolling wheel down scrolls page down)
+
+**ScrollSplit** sits quietly in your menu bar with **just one toggle** and automatically adapts to whatever macOS's global Natural Scrolling setting is currently set to.
 
 ---
 
-## 快速构建与安装
+## Features
+
+- **Minimalist Menu Bar UI**: Only one toggle (`Enable (Trackpad Natural · Mouse Classic)`), `Launch at Login`, and `Quit`. No Dock icon, no bloat, no extra windows.
+- **Auto-Adapts to macOS Settings**: Watches `com.apple.swipescrolldirection` (`SwipeScrollDirectionDidChangeNotification`), so Trackpad stays Natural and Mouse stays Classic regardless of whether macOS Natural Scrolling is On or Off.
+- **Accurate Device Detection**: Distinguishes continuous touch surfaces (built-in Trackpad, Magic Trackpad, Magic Mouse touch) from discrete mouse wheels via `scrollWheelEventIsContinuous`, `scrollPhase`, and `momentumPhase` without breaking native trackpad gestures or inertia.
+- **Full-Precision Event Inversion**: Updates `DeltaAxis`, `FixedPtDeltaAxis`, and `PointDeltaAxis` cleanly across both vertical and horizontal axes (including `Shift + Wheel`), compatible with browsers, Electron apps, terminals, and native apps.
+- **Resilient & Lightweight**: Pure Swift + AppKit + CoreGraphics (~270 KB binary), automatic recovery from event-tap timeouts and sleep/wake, single-instance protection, and native `SMAppService` Launch at Login.
+
+---
+
+## Download & Install
+
+### Option 1: Direct Download (Recommended)
+
+1. Go to [**Releases**](https://github.com/jinchunyang97/ScrollSplit/releases/latest) and download **`ScrollSplit-v1.0.0-macOS.dmg`** (or `.zip`) — Universal Binary for both **Apple Silicon** and **Intel** Macs.
+2. Open the `.dmg` and drag **`ScrollSplit.app`** into **`Applications`**.
+3. Launch **`ScrollSplit.app`**.
+
+> **Note on macOS Gatekeeper**: Because this open-source build is not notarized with a paid Apple Developer ID certificate, macOS may show *"ScrollSplit cannot be opened / is damaged"* on first launch after downloading from the web. You can clear the download quarantine flag once in Terminal:
+> ```bash
+> xattr -dr com.apple.quarantine /Applications/ScrollSplit.app
+> ```
+> Then open `ScrollSplit.app` normally (or build locally from source below).
+
+### Option 2: Build from Source
+
+Requires macOS 13.0+ and Xcode / Swift 6.0+ command line tools:
 
 ```bash
 git clone https://github.com/jinchunyang97/ScrollSplit.git
 cd ScrollSplit
 
-# 1. 运行单元测试
+# Run unit tests
 swift test
 
-# 2. 编译打包并安装到 /Applications/ScrollSplit.app
+# Build, sign, and install to /Applications/ScrollSplit.app
 ./scripts/build-app.sh --install
 
-# 3. 启动应用
+# Launch
 open /Applications/ScrollSplit.app
 ```
 
-> `./scripts/build-app.sh` 会自动检测本机钥匙串中的 Apple Development / Developer ID 证书进行签名（若无则回退到 ad-hoc 签名），避免重编译后反复失效辅助功能权限。
+> `scripts/build-app.sh` automatically signs with your local `Apple Development` / `Developer ID Application` certificate if available (falling back to ad-hoc signing), keeping Accessibility permissions intact across rebuilds.
 
 ---
 
-## 首次权限配置
+## First-Run Permission Setup
 
-首次启动时系统会弹出辅助功能授权提示：
-1. 在 **系统设置 → 隐私与安全 → 辅助功能（设备控制和数据访问）** 中开启 `ScrollSplit`。
-2. 授权后 1.5 秒内自动生效，无需重启。
-3. 建议在菜单栏勾选 **「开机自动启动」**，之后即可长期无感运行。
-
-> **说明**：Apple 妙控鼠标（Magic Mouse）表面为连续触控面，与触控板一致，归类为连续触控设备（保持自然滚动）；常规滚轮鼠标（USB / 蓝牙 / 2.4G）自动识别为鼠标滚轮。
+1. On first launch, macOS prompts for **Accessibility** permission.
+2. Enable **`ScrollSplit`** in **System Settings → Privacy & Security → Accessibility** (shown as *Device Control & Data Access* on newer macOS versions).
+3. ScrollSplit activates automatically within 1.5 seconds — no restart needed.
+4. Optionally check **Launch at Login** from the menu bar icon.
 
 ---
 
-## 项目结构
+## FAQ
+
+### Can this work without Accessibility permission?
+
+No — this is enforced by macOS itself. Intercepting and rewriting global scroll events per device requires an active CoreGraphics Event Tap (`CGEventTap`), which macOS strictly gates behind **Accessibility (TCC)** authorization (the same permission required by LinearMouse, Mos, Scroll Reverser, and Mac Mouse Fix).
+
+The only truly permission-free alternatives are:
+1. Using a mouse with onboard hardware memory (e.g., certain Logitech / Razer models) where wheel inversion is saved into the mouse firmware itself.
+2. Toggling macOS's global Natural Scrolling switch (which changes both trackpad and mouse together).
+
+### What about Apple Magic Mouse?
+
+Apple Magic Mouse uses a continuous touch surface rather than a notched wheel, so macOS reports it identically to a trackpad (keeping natural scrolling). Standard USB, Bluetooth, and 2.4 GHz wheel mice are automatically detected as mouse wheels.
+
+---
+
+## Project Structure
 
 ```text
 ScrollSplit/
 ├── Package.swift
+├── .github/workflows/
+│   ├── ci.yml                     # Runs unit tests on macOS
+│   └── release.yml                # Builds universal .dmg/.zip and publishes GitHub Releases
 ├── scripts/
-│   ├── build-app.sh              # 编译 Release、生成图标、签名打包（支持 --install）
-│   └── generate-icon.swift       # 使用 CoreGraphics 生成应用图标 (.icns)
+│   ├── build-app.sh               # Release build, icon generation, code signing, .dmg/.zip packaging
+│   └── generate-icon.swift        # Generates AppIcon.icns via CoreGraphics
 ├── Sources/
 │   ├── ScrollSplitCore/
-│   │   ├── ScrollDirection.swift       # 滚动方向、设备类型与诊断结构
-│   │   ├── ScrollSettings.swift        # 偏好设置持久化与系统自然滚动读取
-│   │   ├── ScrollEventProcessor.swift  # 设备分类、反转决策与安全 CGEvent 更新
-│   │   └── ScrollEventTap.swift        # CGEventTap 生命周期与超时/休眠自愈
+│   │   ├── ScrollDirection.swift       # ScrollDirection, ScrollDeviceKind & diagnostics types
+│   │   ├── ScrollSettings.swift        # UserDefaults store & system natural-scroll reader
+│   │   ├── ScrollEventProcessor.swift  # Device classification, decision logic & safe CGEvent mutation
+│   │   └── ScrollEventTap.swift        # CGEventTap lifecycle & timeout/wake recovery
 │   └── ScrollSplitApp/
 │       ├── main.swift
-│       ├── AppDelegate.swift           # 极简菜单栏开关、单实例保护与权限自动激活
-│       ├── LaunchAtLoginManager.swift  # SMAppService 开机自启
-│       └── Localization.swift          # 中英文自动本地化
+│       ├── AppDelegate.swift           # Minimal menu bar UI, single-instance guard & permission polling
+│       ├── LaunchAtLoginManager.swift  # Native SMAppService Launch at Login
+│       └── Localization.swift          # Automatic English / Simplified Chinese localization
 └── Tests/
     └── ScrollSplitCoreTests/
-        └── ScrollSplitCoreTests.swift  # 核心逻辑与真实 CGEvent 单元测试
+        └── ScrollSplitCoreTests.swift  # Core logic & real CGEvent unit tests
 ```
 
 ---
