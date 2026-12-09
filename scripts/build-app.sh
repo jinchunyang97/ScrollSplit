@@ -8,10 +8,14 @@ VERSION="1.0.0"
 
 DIST_DIR="$ROOT_DIR/dist"
 APP_BUNDLE="$DIST_DIR/${APP_NAME}.app"
-CONTENTS_DIR="$APP_BUNDLE/Contents"
+STAGING_DIR="$(mktemp -d)"
+trap 'rm -rf "$STAGING_DIR"' EXIT
+
+STAGED_APP="$STAGING_DIR/${APP_NAME}.app"
+CONTENTS_DIR="$STAGED_APP/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
-ICONSET_DIR="$DIST_DIR/${APP_NAME}.iconset"
+ICONSET_DIR="$STAGING_DIR/${APP_NAME}.iconset"
 
 echo "==> Building release binary..."
 cd "$ROOT_DIR"
@@ -24,11 +28,9 @@ if [[ ! -x "$BIN_PATH" ]]; then
 fi
 
 echo "==> Generating app icon..."
-rm -rf "$APP_BUNDLE" "$ICONSET_DIR"
-mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
+mkdir -p "$MACOS_DIR" "$RESOURCES_DIR" "$DIST_DIR"
 swift "$ROOT_DIR/scripts/generate-icon.swift" "$ICONSET_DIR"
 iconutil -c icns "$ICONSET_DIR" -o "$RESOURCES_DIR/AppIcon.icns"
-rm -rf "$ICONSET_DIR"
 
 echo "==> Packaging ${APP_NAME}.app..."
 cp "$BIN_PATH" "$MACOS_DIR/$APP_NAME"
@@ -71,9 +73,29 @@ cat > "$CONTENTS_DIR/Info.plist" <<EOF
 </plist>
 EOF
 
-echo "==> Ad-hoc code signing ${APP_NAME}.app..."
-xattr -cr "$APP_BUNDLE"
-codesign --force --deep --sign - "$APP_BUNDLE"
-codesign --verify --deep --strict "$APP_BUNDLE"
+SIGN_IDENTITY="${CODESIGN_IDENTITY:-}"
+if [[ -z "$SIGN_IDENTITY" ]]; then
+    SIGN_IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Developer ID Application|Apple Development/ {print $2; exit}' || true)"
+fi
+if [[ -z "$SIGN_IDENTITY" ]]; then
+    SIGN_IDENTITY="-"
+fi
+
+echo "==> Code signing ${APP_NAME}.app with identity: ${SIGN_IDENTITY}"
+xattr -cr "$STAGED_APP"
+codesign --force --deep --sign "$SIGN_IDENTITY" "$STAGED_APP"
+codesign --verify --deep --strict "$STAGED_APP"
+
+rm -rf "$APP_BUNDLE"
+ditto --norsrc --noextattr "$STAGED_APP" "$APP_BUNDLE"
+
+if [[ "${1:-}" == "--install" ]]; then
+    INSTALL_TARGET="/Applications/${APP_NAME}.app"
+    echo "==> Installing to ${INSTALL_TARGET}..."
+    rm -rf "$INSTALL_TARGET"
+    ditto --norsrc --noextattr "$STAGED_APP" "$INSTALL_TARGET"
+    codesign --verify --deep --strict "$INSTALL_TARGET"
+    echo "==> Installed successfully: $INSTALL_TARGET"
+fi
 
 echo "==> Built successfully: $APP_BUNDLE"
