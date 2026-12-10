@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="ScrollSplit"
-BUNDLE_ID="com.jinchunyang97.ScrollSplit"
+BUNDLE_ID="com.jincy97.ScrollSplit"
 VERSION="${VERSION:-1.0.0}"
 
 UNIVERSAL=false
@@ -134,6 +134,10 @@ if [[ "$PACKAGE" == "true" ]]; then
     mkdir -p "$DMG_STAGE"
     ditto --norsrc --noextattr "$STAGED_APP" "$DMG_STAGE/${APP_NAME}.app"
     ln -s /Applications "$DMG_STAGE/Applications"
+    GUIDE_IMG="$ROOT_DIR/promo-video/out/ScrollSplit-首次打开必看.png"
+    if [[ -f "$GUIDE_IMG" ]]; then
+        cp "$GUIDE_IMG" "$DMG_STAGE/首次打开必看.png"
+    fi
     hdiutil create -volname "${APP_NAME}" -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG_PATH"
 
     (cd "$DIST_DIR" && shasum -a 256 "${ARCHIVE_BASE}.zip" "${ARCHIVE_BASE}.dmg" > "${ARCHIVE_BASE}.sha256.txt")

@@ -4,12 +4,17 @@ import ScrollSplitCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private static let reopenNotificationName = Notification.Name("com.jincy97.ScrollSplit.reopen")
+    private static let onboardingCompletedKey = "ScrollSplit.hasCompletedOnboarding"
+    private static let autoLoginConfiguredKey = "ScrollSplit.hasAutoConfiguredLaunchAtLogin"
+
     private let settingsStore = ScrollSettingsStore()
     private let systemDirectionReader = MacOSSystemScrollDirectionReader()
     private lazy var eventTap = ScrollEventTap(
         settings: settingsStore.load(),
         systemDirectionReader: systemDirectionReader
     )
+    private let guideWindowController = GuideWindowController()
 
     private var settings: ScrollSettings = .standard
     private var statusItem: NSStatusItem?
@@ -24,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let toggleItem = NSMenuItem(
         title: L10n.toggleMenuTitle,
         action: #selector(toggleEnabled),
-        keyEquivalent: "e"
+        keyEquivalent: ""
     )
     private let launchAtLoginItem = NSMenuItem(
         title: L10n.launchAtLoginMenuTitle,
@@ -34,26 +39,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let quitItem = NSMenuItem(
         title: L10n.quitMenuTitle,
         action: #selector(quitApp),
-        keyEquivalent: "q"
+        keyEquivalent: ""
     )
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard ensureSingleInstance() else {
+            DistributedNotificationCenter.default().postNotificationName(
+                Self.reopenNotificationName,
+                object: nil,
+                userInfo: nil,
+                deliverImmediately: true
+            )
             NSApp.terminate(nil)
             return
         }
 
-        // Always enforce normal mode: Trackpad Natural + Mouse Classic; only persist enable toggle.
         let saved = settingsStore.load()
         settings = ScrollSettings(isEnabled: saved.isEnabled)
         eventTap.updateSettings(settings)
 
+        setupGuideWindowBindings()
         setupStatusItem()
         observeSystemNotifications()
 
         let alreadyTrusted = ScrollEventTap.isAccessibilityTrusted(prompt: false)
-        startEventTapIfPossible(promptForPermission: !alreadyTrusted)
+        startEventTapIfPossible(promptForPermission: false)
+        if alreadyTrusted {
+            enableLaunchAtLoginOnceIfNeeded()
+        }
         refreshUI()
+
+        let hasCompletedOnboarding = UserDefaults.standard.bool(forKey: Self.onboardingCompletedKey)
+        if !alreadyTrusted || !hasCompletedOnboarding {
+            guideWindowController.showWindow()
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        refreshUI()
+        guideWindowController.showWindow()
+        return true
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -72,7 +97,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return others.isEmpty
     }
 
-    // MARK: - Status Item & Minimal Menu
+    // MARK: - Auto-Enable Launch at Login on First Trust
+
+    private func enableLaunchAtLoginOnceIfNeeded() {
+        guard LaunchAtLoginManager.isSupported else { return }
+        guard !UserDefaults.standard.bool(forKey: Self.autoLoginConfiguredKey) else { return }
+        UserDefaults.standard.set(true, forKey: Self.autoLoginConfiguredKey)
+        if !LaunchAtLoginManager.isEnabled {
+            _ = LaunchAtLoginManager.setEnabled(true)
+        }
+    }
+
+    // MARK: - Minimal Guide Window Bindings
+
+    private func setupGuideWindowBindings() {
+        let vm = guideWindowController.viewModel
+        vm.onRequestPermission = { [weak self] in
+            self?.requestAccessibilityPermission()
+        }
+        vm.onToggleEnabled = { [weak self] enabled in
+            self?.setEnabled(enabled)
+        }
+        vm.onToggleLaunchAtLogin = { [weak self] enabled in
+            UserDefaults.standard.set(true, forKey: Self.autoLoginConfiguredKey)
+            _ = LaunchAtLoginManager.setEnabled(enabled)
+            self?.refreshUI()
+        }
+        vm.onDismiss = { [weak self] in
+            guard let self else { return }
+            if ScrollEventTap.isAccessibilityTrusted(prompt: false) {
+                UserDefaults.standard.set(true, forKey: Self.onboardingCompletedKey)
+            }
+            self.guideWindowController.closeWindow()
+        }
+    }
+
+    // MARK: - Ultra-Minimal 3-Item Menu Bar
 
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -113,6 +173,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         launchAtLoginItem.isEnabled = LaunchAtLoginManager.isSupported
         launchAtLoginItem.state = LaunchAtLoginManager.isEnabled ? .on : .off
+
+        let vm = guideWindowController.viewModel
+        vm.isTrusted = isTrusted
+        vm.isEnabled = settings.isEnabled
+        vm.isRunning = eventTap.isRunning
+        vm.launchAtLoginSupported = LaunchAtLoginManager.isSupported
+        vm.launchAtLogin = LaunchAtLoginManager.isEnabled
 
         updateStatusIcon(isTrusted: isTrusted, isActive: isActive)
     }
@@ -164,12 +231,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func startPermissionPolling() {
         guard permissionPollTimer == nil else { return }
-        permissionPollTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+        permissionPollTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 if ScrollEventTap.isAccessibilityTrusted(prompt: false) {
                     self.startEventTapIfPossible(promptForPermission: false)
+                    self.enableLaunchAtLoginOnceIfNeeded()
                     self.refreshUI()
+                    if self.guideWindowController.isVisible {
+                        self.guideWindowController.showWindow()
+                    }
                 }
             }
         }
@@ -188,12 +259,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             object: nil
         )
 
+        DistributedNotificationCenter.default().addObserver(
+            self,
+            selector: #selector(handleReopenNotification),
+            name: Self.reopenNotificationName,
+            object: nil
+        )
+
         NSWorkspace.shared.notificationCenter.addObserver(
             self,
             selector: #selector(handleSystemDidWake),
             name: NSWorkspace.didWakeNotification,
             object: nil
         )
+    }
+
+    @objc private func handleReopenNotification() {
+        refreshUI()
+        guideWindowController.showWindow()
     }
 
     @objc private func handleSystemScrollDirectionChanged() {
@@ -211,10 +294,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refreshUI()
     }
 
-    // MARK: - Menu Actions
+    // MARK: - Actions
 
-    @objc private func toggleEnabled() {
-        settings.isEnabled.toggle()
+    private func setEnabled(_ enabled: Bool) {
+        settings.isEnabled = enabled
         settingsStore.save(settings)
         eventTap.updateSettings(settings)
         if settings.isEnabled && !eventTap.isRunning {
@@ -223,7 +306,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         refreshUI()
     }
 
+    @objc private func toggleEnabled() {
+        setEnabled(!settings.isEnabled)
+    }
+
     @objc private func toggleLaunchAtLogin() {
+        UserDefaults.standard.set(true, forKey: Self.autoLoginConfiguredKey)
         _ = LaunchAtLoginManager.setEnabled(!LaunchAtLoginManager.isEnabled)
         refreshUI()
     }

@@ -9,7 +9,7 @@
 [![macOS 13+](https://img.shields.io/badge/macOS-13.0%2B-blue)](#系统要求)
 [![Swift 6](https://img.shields.io/badge/Swift-6.0-orange)](#从源码构建)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![Latest Release](https://img.shields.io/github/v/release/jinchunyang97/ScrollSplit)](https://github.com/jinchunyang97/ScrollSplit/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/JinCY97/ScrollSplit)](https://github.com/JinCY97/ScrollSplit/releases/latest)
 
 </div>
 
@@ -40,7 +40,7 @@ macOS 默认将「自然滚动」开关绑定在触控板和外接鼠标上，�
 
 ### 方式一：直接下载 App（推荐）
 
-1. 前往 [**Releases 发布页**](https://github.com/jinchunyang97/ScrollSplit/releases/latest) 下载 **`ScrollSplit-v1.0.0-macOS.dmg`**（或 `.zip`），为 **Apple Silicon + Intel 通用版本**。
+1. 前往 [**Releases 发布页**](https://github.com/JinCY97/ScrollSplit/releases/latest) 下载 **`ScrollSplit-v1.0.0-macOS.dmg`**（或 `.zip`），为 **Apple Silicon + Intel 通用版本**。
 2. 打开 `.dmg`，将 **`ScrollSplit.app`** 拖入 **`Applications（应用程序）`** 文件夹。
 3. 启动 **`ScrollSplit.app`**。
 
@@ -55,7 +55,7 @@ macOS 默认将「自然滚动」开关绑定在触控板和外接鼠标上，�
 需要 macOS 13.0+ 以及 Xcode / Swift 6.0+ 命令行工具：
 
 ```bash
-git clone https://github.com/jinchunyang97/ScrollSplit.git
+git clone https://github.com/JinCY97/ScrollSplit.git
 cd ScrollSplit
 
 # 1. 运行单元测试

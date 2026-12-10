@@ -9,7 +9,7 @@ A minimalist native macOS menu bar utility that keeps **Trackpad scrolling Natur
 [![macOS 13+](https://img.shields.io/badge/macOS-13.0%2B-blue)](#requirements)
 [![Swift 6](https://img.shields.io/badge/Swift-6.0-orange)](#build-from-source)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
-[![Latest Release](https://img.shields.io/github/v/release/jinchunyang97/ScrollSplit)](https://github.com/jinchunyang97/ScrollSplit/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/JinCY97/ScrollSplit)](https://github.com/JinCY97/ScrollSplit/releases/latest)
 
 </div>
 
@@ -40,7 +40,7 @@ macOS ties the **Natural scrolling** switch globally across both your trackpad a
 
 ### Option 1: Direct Download (Recommended)
 
-1. Go to [**Releases**](https://github.com/jinchunyang97/ScrollSplit/releases/latest) and download **`ScrollSplit-v1.0.0-macOS.dmg`** (or `.zip`) — Universal Binary for both **Apple Silicon** and **Intel** Macs.
+1. Go to [**Releases**](https://github.com/JinCY97/ScrollSplit/releases/latest) and download **`ScrollSplit-v1.0.0-macOS.dmg`** (or `.zip`) — Universal Binary for both **Apple Silicon** and **Intel** Macs.
 2. Open the `.dmg` and drag **`ScrollSplit.app`** into **`Applications`**.
 3. Launch **`ScrollSplit.app`**.
 
@@ -55,7 +55,7 @@ macOS ties the **Natural scrolling** switch globally across both your trackpad a
 Requires macOS 13.0+ and Xcode / Swift 6.0+ command line tools:
 
 ```bash
-git clone https://github.com/jinchunyang97/ScrollSplit.git
+git clone https://github.com/JinCY97/ScrollSplit.git
 cd ScrollSplit
 
 # Run unit tests
